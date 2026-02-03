@@ -1,18 +1,27 @@
 # YAML Textbook Metadata Editor
 
-Single-file web tool (HTML/CSS/JS) to load, edit, and save YAML textbook metadata. Editable fields: title, subtitle, version, and unit titles. Dark mode, RTL by default for form fields, PDF viewer, and Input/Output YAML preview tabs.
+A single-file web tool (HTML/CSS/JS) for loading, editing, and saving YAML textbook metadata. Open `index.html` in a browser—no server required.
+
+## What it does
+
+- **Load YAML** — Open a `.yaml` or `.yml` file from your computer. The tool parses it and shows editable metadata plus a read-only view of the rest.
+- **Edit metadata** — Toggle (on by default) enables editing of:
+  - **Title**, **Subtitle**, **Version**
+  - **Unit titles** (one field per unit in the `units` array)
+- **Live previews** — Editable fields and read-only scalar values support Markdown and LaTeX; a rendered preview appears under each.
+- **Other metadata (read-only)** — A collapsible tree shows every other key and nested value from the YAML. You can see the full structure; only title, subtitle, version, and unit titles are editable.
+- **Input YAML** — Tab showing the exact YAML as originally loaded (LTR, monospace).
+- **Output YAML** — Tab showing the YAML that would be saved (reflects your edits), updated live (LTR, monospace).
+- **Save YAML** — Writes only the allowed edits back into the file. Uses the File System Access API when possible; otherwise offers a download. Saving is blocked if any non-editable field was changed (data integrity).
+- **Open PDF** — Load a PDF in the right panel for viewing (page navigation and zoom). Independent of the YAML file.
 
 ## Usage
 
-Open `index.html` in a browser. Use **Load YAML** to open a `.yaml`/`.yml` file, edit metadata (toggle on by default), then **Save YAML** to write back (same filename by default; File System Access API or download fallback).
+1. Open `index.html` in a modern browser.
+2. Click **Load YAML** and choose a textbook metadata YAML file.
+3. Optionally turn **Edit metadata** off to lock the form and only view.
+4. Edit title, subtitle, version, or unit titles as needed; use the **Output YAML** tab to confirm the result.
+5. Click **Save YAML** to write back (same file when possible, or download).
+6. Use **Open PDF** in the header to view a PDF alongside the metadata if needed.
 
-## Push this repo to GitHub
-
-1. On [GitHub](https://github.com/new), create a new repository (e.g. `yaml-editor`). Do **not** initialize with a README.
-2. In this folder, run:
-   ```bash
-   git remote add origin https://github.com/YOUR_USERNAME/yaml-editor.git
-   git branch -M main
-   git push -u origin main
-   ```
-   Replace `YOUR_USERNAME` with your GitHub username.
+Dark mode only. Form fields and previews use RTL by default; raw YAML tabs use LTR.
