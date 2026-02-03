@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YAML Textbook Metadata Editor</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" onerror="this.onerror=null;">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" onerror="this.onerror=null;">
+    <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js" onerror="this.onerror=null;"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/lib/marked.umd.min.js" onerror="this.onerror=null; window.marked = { parse: function(t) { return t; } };"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" onerror="this.onerror=null;"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onerror="this.onerror=null;"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { height: 100%; width: 100%; overflow: hidden !important; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden !important;
+        }
+        /* Dark mode only - fixed theme (from index.html dark palette) */
+        :root {
+            --bg-primary: #1a1a1a;
+            --bg-secondary: #2d2d2d;
+            --bg-tertiary: #3d3d3d;
+            --text-primary: #ffffff;
+            --text-secondary: #b0b0b0;
+            --border-color: #4a4a4a;
+            --accent: #667eea;
+            --accent-dark: #764ba2;
+        }
+        .container {
+            height: 100vh;
+            width: 100vw;
+            margin: 0;
+            padding: 0;
+            background: var(--bg-primary);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            min-width: 0;
+        }
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            color: white;
+            padding: 4px 15px;
+            text-align: center;
+            flex: 0 0 auto;
+            overflow: hidden;
+            min-width: 0;
+        }
+        .header-content {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            padding: 0 min(10px, 1vw);
+            max-width: 100%;
+            margin: 0;
+            gap: min(15px, 1.5vw);
+            min-width: 0;
+        }
+        .header-content > div { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+        .header-text {
+            flex: 1 1 220px;
+            min-width: 0;
+            text-align: right;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .header-title { display: flex; align-items: center; gap: 6px; }
+        .header-meta { display: flex; align-items: center; gap: 8px; font-size: 0.65rem; opacity: 0.8; }
+        .header h1 { font-size: 0.9rem; margin: 0; font-weight: 700; }
+        .header p { font-size: 0.7rem; opacity: 0.85; margin: 0; white-space: nowrap; }
+        .workflow-container {
+            flex: 1 1 auto;
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+            display: flex;
+            gap: min(15px, 1.5vw);
+            padding: min(15px, 1.5vw);
+            box-sizing: border-box;
+        }
+        .workflow-container > * { min-width: 0; min-height: 0; max-width: 100%; box-sizing: border-box; }
+        .form-section {
+            flex: 1 1 0;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 0 min(15px, 1.5vw) min(15px, 1.5vw) min(15px, 1.5vw);
+            border: 2px solid var(--border-color);
+        }
+        .input-form-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            overflow-anchor: none;
+        }
+        .form-section h2 { color: var(--text-primary); margin-bottom: 10px; font-size: 1rem; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--text-primary); }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.5;
+            transition: border-color 0.3s ease;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            direction: rtl;
+            text-align: right;
+        }
+        .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
+        }
+        .form-group input[readonly], .form-group input:disabled,
+        .form-group textarea[readonly], .form-group textarea:disabled {
+            background: var(--bg-tertiary);
+            cursor: default;
+            color: var(--text-secondary);
+        }
+        .array-item {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+        .array-item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .add-btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.8rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background-color 0.3s ease;
+        }
+        .add-btn:hover { background: #218838; }
+        .add-btn:disabled { background: #5a6268; cursor: not-allowed; }
+        .add-section-btn {
+            background: #17a2b8;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.8rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .add-section-btn:hover { background: #138496; }
+        .auto-save-indicator {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .auto-save-indicator.unsaved { background: rgba(255, 193, 7, 0.2); border-color: rgba(255, 193, 7, 0.5); color: #ffc107; }
+        .highlight {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .highlight h4 { color: var(--text-primary); margin-bottom: 10px; }
+        .highlight p { color: var(--text-secondary); margin: 0; }
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .toggle-group label { margin: 0; cursor: pointer; font-weight: 600; color: rgba(255,255,255,0.9); user-select: none; }
+        .toggle-group input[type="checkbox"] { width: 18px; height: 18px; margin: 0; cursor: pointer; accent-color: #667eea; }
+        .other-fields-summary {
+            cursor: pointer;
+            padding: 10px 12px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+        .other-fields-summary:hover { background: var(--border-color); }
+        .other-fields-content {
+            margin-top: 10px;
+            padding: 12px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-height: 300px;
+            overflow-y: auto;
+            direction: rtl;
+            text-align: right;
+        }
+        .other-fields-content.collapsed { display: none; }
+        .yaml-section-header { font-size: 1rem; font-weight: 700; color: var(--accent); margin: 16px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border-color); }
+        .yaml-subsection-header { font-size: 0.9rem; font-weight: 600; color: var(--text-primary); margin: 12px 0 6px; }
+        .yaml-array-item-header { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin: 10px 0 4px; }
+        .yaml-scalar-row { margin-bottom: 10px; }
+        .yaml-scalar-label { font-weight: 600; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 2px; }
+        .yaml-scalar-value { padding: 8px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.9rem; direction: rtl; text-align: right; white-space: pre-wrap; word-break: break-word; }
+        .yaml-preview-panel { margin-top: 12px; padding: 10px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.8rem; max-height: 200px; overflow: auto; direction: rtl; text-align: right; white-space: pre-wrap; }
+        .yaml-preview-panel.collapsed { display: none; }
+        .yaml-preview-toggle { cursor: pointer; padding: 6px 10px; background: var(--bg-tertiary); border-radius: 6px; font-size: 0.85rem; margin-top: 8px; border: 1px solid var(--border-color); }
+        .yaml-preview-toggle:hover { background: var(--border-color); }
+        .unit-id { font-weight: 600; color: var(--text-primary); margin-left: 8px; }
+        .status-filename { font-size: 0.75rem; opacity: 0.9; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .preview-label { font-size: 11px; font-weight: 600; color: var(--accent); margin-bottom: 6px; display: block; }
+        .live-preview {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 14px;
+            line-height: 1.5;
+            min-height: 40px;
+            margin-top: 6px;
+            direction: rtl;
+            text-align: right;
+        }
+        .live-preview ul, .live-preview ol { margin: 8px 0; padding-right: 30px; padding-left: 0; }
+        .live-preview blockquote { border-right: 4px solid var(--accent); margin: 8px 0; padding: 6px 10px; color: var(--text-secondary); background: var(--bg-tertiary); }
+        .live-preview .katex-display { text-align: center; margin: 0.5em 0; }
+        .live-preview.collapsed { display: none; }
+        .right-column {
+            flex: 1 1 0;
+            min-width: 280px;
+            min-height: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 8px;
+            border: 2px solid var(--border-color);
+        }
+        .right-column-tabs { display: flex; gap: 4px; margin-bottom: 8px; flex-shrink: 0; }
+        .right-tab {
+            padding: 6px 12px;
+            background: var(--bg-tertiary);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        .right-tab:hover { background: var(--border-color); color: var(--text-primary); }
+        .right-tab.active { background: var(--accent); color: white; border-color: var(--accent); }
+        .right-tab-content { display: none; flex: 1; min-height: 0; overflow: hidden; flex-direction: column; }
+        .right-tab-content.active { display: flex; }
+        .yaml-tab-textarea,
+        #input-yaml-preview,
+        #output-yaml-preview {
+            flex: 1;
+            min-height: 120px;
+            width: 100%;
+            padding: 10px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+            direction: ltr !important;
+            text-align: left !important;
+            white-space: pre;
+            overflow: auto;
+            resize: none;
+        }
+        #pdf-viewer-panel { flex: 1 1 0; min-width: 280px; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+        .pdf-viewer-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            margin-bottom: 8px;
+            padding: 6px;
+            background: var(--bg-primary);
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+        .pdf-viewer-controls button, .pdf-viewer-controls input {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+        .pdf-viewer-controls input { width: 50px; }
+        .pdf-canvas-container {
+            position: relative;
+            background: var(--bg-tertiary);
+            border-radius: 6px;
+            overflow: auto;
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+        }
+        #main-pdf-canvas {
+            display: block;
+            background: var(--bg-primary);
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-content">
+                <div class="header-text">
+                    <div class="header-title">
+                        <i class="fas fa-book-open" style="font-size: 0.85rem;"></i>
+                        <h1>YAML Textbook Metadata Editor</h1>
+                    </div>
+                    <div class="header-meta">
+                        <span id="status-indicator" class="auto-save-indicator">No file loaded</span>
+                        <span class="status-filename" id="status-filename" title=""></span>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <input type="file" id="file-input" accept=".yaml,.yml" style="display: none;">
+                    <input type="file" id="pdf-file-input" accept=".pdf" style="display: none;">
+                    <button type="button" class="add-btn" id="load-yaml-btn" onclick="document.getElementById('file-input').click();" title="Load a YAML file">
+                        <i class="fas fa-folder-open"></i> Load YAML
+                    </button>
+                    <button type="button" class="add-section-btn" id="save-yaml-btn" onclick="saveYaml();" title="Save as YAML" disabled>
+                        <i class="fas fa-save"></i> Save YAML
+                    </button>
+                    <button type="button" class="add-section-btn" id="open-pdf-btn" onclick="document.getElementById('pdf-file-input').click();" title="Open a PDF file">
+                        <i class="fas fa-file-pdf"></i> Open PDF
+                    </button>
+                    <div class="toggle-group" style="background: rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 8px;">
+                        <input type="checkbox" id="edit-mode-toggle" checked onchange="setEditMode(this.checked);" title="Allow editing title, subtitle, version, and unit titles">
+                        <label for="edit-mode-toggle">Edit metadata (title / subtitle / version / unit titles)</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="workflow-container">
+            <div class="form-section">
+                <div class="input-form-scroll">
+                    <div id="main-form">
+                        <p style="color: var(--text-secondary); padding: 20px;">Load a YAML file to view and edit textbook metadata.</p>
+                        <div id="form-fields" style="display: none;">
+                            <div class="form-group">
+                                <label>Textbook Title</label>
+                                <input type="text" id="field-title" placeholder="Title" data-key="title" dir="rtl">
+                                <span class="preview-label">Preview</span>
+                                <div id="preview-title" class="live-preview" dir="rtl"></div>
+                            </div>
+                            <div class="form-group">
+                                <label>Subtitle</label>
+                                <input type="text" id="field-subtitle" placeholder="Subtitle" data-key="subtitle" dir="rtl">
+                                <span class="preview-label">Preview</span>
+                                <div id="preview-subtitle" class="live-preview" dir="rtl"></div>
+                            </div>
+                            <div class="form-group">
+                                <label>Textbook Version</label>
+                                <input type="text" id="field-version" placeholder="Version" data-key="version" dir="rtl">
+                                <span class="preview-label">Preview</span>
+                                <div id="preview-version" class="live-preview" dir="rtl"></div>
+                            </div>
+                            <div class="form-group">
+                                <label>Units</label>
+                                <div id="units-list"></div>
+                            </div>
+                            <div class="form-group" id="readonly-tree-group" style="display: none;">
+                                <div class="other-fields-summary" id="other-metadata-toggle" onclick="toggleOtherMetadata();">
+                                    <i class="fas fa-chevron-down" id="other-metadata-icon"></i> Other metadata (read-only)
+                                </div>
+                                <div id="readonly-tree-wrapper" class="other-fields-content collapsed" dir="rtl">
+                                    <div id="readonly-tree-container" dir="rtl"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="right-column" class="view-panel right-column">
+                <div class="right-column-tabs">
+                    <button type="button" class="right-tab active" data-tab="pdf" id="tab-pdf">PDF</button>
+                    <button type="button" class="right-tab" data-tab="input-yaml" id="tab-input-yaml">Input YAML</button>
+                    <button type="button" class="right-tab" data-tab="output-yaml" id="tab-output-yaml">Output YAML</button>
+                </div>
+                <div id="right-tab-content-pdf" class="right-tab-content active">
+                    <div id="pdf-controls-here"></div>
+                    <div class="pdf-canvas-container" id="pdf-canvas-container">
+                        <canvas id="main-pdf-canvas"></canvas>
+                    </div>
+                </div>
+                <div id="right-tab-content-input-yaml" class="right-tab-content">
+                    <textarea id="input-yaml-preview" class="yaml-tab-textarea" readonly dir="ltr"></textarea>
+                </div>
+                <div id="right-tab-content-output-yaml" class="right-tab-content">
+                    <textarea id="output-yaml-preview" class="yaml-tab-textarea" readonly dir="ltr"></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            var yamlLib = window.jsyaml || window.YAML || window.yaml;
+            if (!yamlLib || typeof yamlLib.load !== 'function') {
+                console.error('js-yaml not loaded.');
+            }
+
+            let data = null;
+            var originalData = null;
+            let loadedFilename = '';
+            let fileHandle = null;
+            let dirty = false;
+            var originalYamlText = '';
+            var saveBlockedNonEditable = false;
+
+            function deepClone(obj) {
+                if (obj === null || typeof obj !== 'object') return obj;
+                if (Array.isArray(obj)) return obj.map(deepClone);
+                var c = {};
+                Object.keys(obj).forEach(function(k) { c[k] = deepClone(obj[k]); });
+                return c;
+            }
+
+            function deepFreeze(obj) {
+                if (obj === null || typeof obj !== 'object') return obj;
+                Object.freeze(obj);
+                Object.keys(obj).forEach(function(k) { deepFreeze(obj[k]); });
+                return obj;
+            }
+
+            function getNonEditablePart(obj) {
+                var c = deepClone(obj);
+                delete c.title;
+                delete c.subtitle;
+                delete c.version;
+                if (Array.isArray(c.units)) c.units.forEach(function(u) { if (u && typeof u === 'object') delete u.title; });
+                return c;
+            }
+
+            function deepEqual(a, b) {
+                if (a === b) return true;
+                if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+                if (Array.isArray(a) !== Array.isArray(b)) return false;
+                var keysA = Object.keys(a);
+                var keysB = Object.keys(b);
+                if (keysA.length !== keysB.length) return false;
+                for (var i = 0; i < keysA.length; i++)
+                    if (keysA[i] !== keysB[i] || !deepEqual(a[keysA[i]], b[keysB[i]])) return false;
+                return true;
+            }
+
+            function nonEditableFieldsChanged(orig, out) {
+                return !deepEqual(getNonEditablePart(orig), getNonEditablePart(out));
+            }
+
+            function buildOutputData() {
+                if (!originalData) return data;
+                var out = deepClone(originalData);
+                var titleEl = document.getElementById('field-title');
+                var subtitleEl = document.getElementById('field-subtitle');
+                var versionEl = document.getElementById('field-version');
+                if (titleEl) out.title = titleEl.value;
+                if (subtitleEl) out.subtitle = subtitleEl.value;
+                if (versionEl) out.version = versionEl.value;
+                if (Array.isArray(out.units)) {
+                    document.querySelectorAll('.unit-title-input').forEach(function(inp, i) {
+                        if (i < out.units.length && out.units[i]) out.units[i].title = inp.value;
+                    });
+                }
+                return out;
+            }
+
+            const statusEl = document.getElementById('status-indicator');
+            const statusFilenameEl = document.getElementById('status-filename');
+            const formFieldsEl = document.getElementById('form-fields');
+            const mainFormEl = document.getElementById('main-form');
+            const saveBtn = document.getElementById('save-yaml-btn');
+            const fileInput = document.getElementById('file-input');
+            const pdfFileInput = document.getElementById('pdf-file-input');
+            const editToggle = document.getElementById('edit-mode-toggle');
+
+            // ---------- Markdown + LaTeX preview (RTL by default) ----------
+            function updatePreviewForElement(text, previewEl) {
+                if (!previewEl) return;
+                if (text == null) text = '';
+                text = String(text).replace(/\r\n?/g, '\n');
+                var mathBlocks = [];
+                var inlineMath = [];
+                var md = text
+                    .replace(/\$\$([\s\S]*?)\$\$/g, function(_, inner) {
+                        var idx = mathBlocks.length;
+                        mathBlocks.push(inner.trim().replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+                        return '@@BLOCK_' + idx + '@@';
+                    })
+                    .replace(/(^|[^$])\$([^$\n]+)\$(?!\$)/g, function(m, pre, inner) {
+                        if (!inner.trim()) return m;
+                        var idx = inlineMath.length;
+                        inlineMath.push(inner.trim().replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+                        return pre + '@@INLINE_' + idx + '@@';
+                    });
+                if (window.marked && window.marked.setOptions) window.marked.setOptions({ gfm: true, breaks: true });
+                var html = (window.marked && window.marked.parse) ? window.marked.parse(md) : md.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+                html = html.replace(/@@BLOCK_(\d+)@@/g, function(_, i) {
+                    return '<span class="__math_block" data-idx="' + i + '"></span>';
+                });
+                html = html.replace(/@@INLINE_(\d+)@@/g, function(_, i) {
+                    return '<span class="__math_inline" data-idx="' + i + '"></span>';
+                });
+                previewEl.innerHTML = html;
+                previewEl.setAttribute('dir', 'rtl');
+                previewEl.style.direction = 'rtl';
+                previewEl.style.textAlign = 'right';
+                if (window.katex) {
+                    previewEl.querySelectorAll('.__math_block').forEach(function(node) {
+                        var idx = parseInt(node.getAttribute('data-idx'), 10);
+                        var tex = (mathBlocks[idx] || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+                        if (tex) try { window.katex.render(tex, node, { displayMode: true, throwOnError: false }); } catch (e) {}
+                    });
+                    previewEl.querySelectorAll('.__math_inline').forEach(function(node) {
+                        var idx = parseInt(node.getAttribute('data-idx'), 10);
+                        var tex = (inlineMath[idx] || '').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+                        if (tex) try { window.katex.render(tex, node, { displayMode: false, throwOnError: false }); } catch (e) {}
+                    });
+                }
+            }
+
+            function refreshAllPreviews() {
+                var t = document.getElementById('field-title');
+                var s = document.getElementById('field-subtitle');
+                var v = document.getElementById('field-version');
+                if (t) updatePreviewForElement(t.value, document.getElementById('preview-title'));
+                if (s) updatePreviewForElement(s.value, document.getElementById('preview-subtitle'));
+                if (v) updatePreviewForElement(v.value, document.getElementById('preview-version'));
+                document.querySelectorAll('.unit-title-input').forEach(function(inp, i) {
+                    var prev = document.getElementById('preview-unit-' + i);
+                    if (prev) updatePreviewForElement(inp.value, prev);
+                });
+            }
+
+            // ---------- PDF viewer (no bbox/drawing) ----------
+            window.__pdfState = {
+                pdfDoc: null,
+                currentPage: 1,
+                totalPages: 0,
+                scale: 1.0,
+                fitToCanvasScale: null,
+                canvas: null,
+                context: null,
+                elements: null,
+                renderTask: null,
+                _lastRendered: null
+            };
+
+            function calculateFitToCanvasScale(page, container) {
+                if (!page || !container) return 1.0;
+                var vp = page.getViewport({ scale: 1.0 });
+                if (!vp || !vp.width || !vp.height) return 1.0;
+                var cw = container.clientWidth - 40;
+                var ch = container.clientHeight - 40;
+                var sx = cw / vp.width;
+                var sy = ch / vp.height;
+                return Math.max(0.1, Math.min(sx, sy, 8));
+            }
+
+            function updatePdfControls() {
+                var state = window.__pdfState;
+                var el = state.elements;
+                if (!el) return;
+                if (el.pageDisplay) el.pageDisplay.textContent = 'Page ' + state.currentPage + '/' + state.totalPages;
+                if (el.zoomDisplay) el.zoomDisplay.textContent = Math.round(state.scale * 100) + '%';
+                if (el.gotoInput) { el.gotoInput.value = state.currentPage; el.gotoInput.max = state.totalPages; }
+                if (el.prevBtn) el.prevBtn.disabled = state.currentPage <= 1;
+                if (el.nextBtn) el.nextBtn.disabled = state.currentPage >= state.totalPages;
+            }
+
+            function showPdfUploadPrompt() {
+                var container = document.getElementById('pdf-canvas-container');
+                if (!container) return;
+                container.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--text-secondary);padding:20px;text-align:center;"><i class="fas fa-file-pdf" style="font-size:48px;margin-bottom:16px;opacity:0.5;"></i><p style="font-size:16px;margin-bottom:8px;">No PDF loaded</p><p style="font-size:14px;margin-bottom:16px;">Use &quot;Open PDF&quot; in the header to load a PDF</p></div>';
+            }
+
+            async function renderMainPdfPage() {
+                var state = window.__pdfState;
+                if (!state.pdfDoc || !state.canvas || !state.context) {
+                    if (!state.pdfDoc) showPdfUploadPrompt();
+                    return;
+                }
+                var pageNum = Math.max(1, Math.min(state.currentPage, state.totalPages));
+                state.currentPage = pageNum;
+                var page = await state.pdfDoc.getPage(pageNum);
+                var container = state.canvas.parentElement;
+                if (!state.fitToCanvasScale && container) state.fitToCanvasScale = calculateFitToCanvasScale(page, container);
+                var scale = state.scale || state.fitToCanvasScale || 1.0;
+                if (scale <= 0) scale = state.fitToCanvasScale || 1.0;
+                state.scale = scale;
+                var viewport = page.getViewport({ scale: scale });
+                var dpr = window.devicePixelRatio || 1;
+                state.canvas.width = Math.floor(viewport.width * dpr);
+                state.canvas.height = Math.floor(viewport.height * dpr);
+                var ctx = state.context;
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.scale(dpr, dpr);
+                ctx.clearRect(0, 0, viewport.width, viewport.height);
+                state.canvas.style.width = viewport.width + 'px';
+                state.canvas.style.height = viewport.height + 'px';
+                if (state.renderTask) try { state.renderTask.cancel(); } catch (e) {}
+                state.renderTask = page.render({ canvasContext: ctx, viewport: viewport });
+                try {
+                    await state.renderTask.promise;
+                } catch (e) {
+                    if (e.name !== 'RenderingCancelledException') console.error(e);
+                }
+                state.renderTask = null;
+                updatePdfControls();
+            }
+
+            function navigateMainPdf(direction) {
+                var state = window.__pdfState;
+                if (!state.pdfDoc) return;
+                var np = state.currentPage;
+                if (direction === 'prev' && state.currentPage > 1) np = state.currentPage - 1;
+                if (direction === 'next' && state.currentPage < state.totalPages) np = state.currentPage + 1;
+                if (direction === 'goto') {
+                    var inp = state.elements && state.elements.gotoInput;
+                    if (inp) { var n = parseInt(inp.value, 10); if (n >= 1 && n <= state.totalPages) np = n; }
+                }
+                if (np !== state.currentPage) {
+                    state.currentPage = np;
+                    renderMainPdfPage();
+                }
+            }
+
+            function zoomMainPdf(action) {
+                var state = window.__pdfState;
+                if (!state.pdfDoc) return;
+                if (action === 'in') state.scale = Math.min(state.scale * 1.2, 8);
+                if (action === 'out') state.scale = Math.max(state.scale / 1.2, 0.3);
+                if (action === 'reset') {
+                    state.scale = state.fitToCanvasScale || 1.0;
+                }
+                renderMainPdfPage();
+            }
+
+            function initPdfViewerUI() {
+                var container = document.getElementById('pdf-controls-here');
+                if (!container) return;
+                container.innerHTML = '<div class="pdf-viewer-controls">' +
+                    '<button type="button" id="main-pdf-prev" title="Previous page">&#9664;</button>' +
+                    '<span id="main-pdf-page-display">Page 1/0</span>' +
+                    '<button type="button" id="main-pdf-next" title="Next page">&#9654;</button>' +
+                    '<input type="number" id="main-pdf-goto" min="1" placeholder="#" title="Go to page">' +
+                    '<button type="button" id="main-pdf-goto-btn" title="Go">Go</button>' +
+                    '<button type="button" id="main-pdf-zoom-out" title="Zoom out">&#8722;</button>' +
+                    '<span id="main-pdf-zoom-display">100%</span>' +
+                    '<button type="button" id="main-pdf-zoom-in" title="Zoom in">+</button>' +
+                    '<button type="button" id="main-pdf-zoom-reset" title="Reset zoom">&#8630;</button>' +
+                    '</div>';
+                var state = window.__pdfState;
+                var canvas = document.getElementById('main-pdf-canvas');
+                state.canvas = canvas;
+                state.context = canvas ? canvas.getContext('2d', { alpha: false }) : null;
+                state.elements = {
+                    pageDisplay: document.getElementById('main-pdf-page-display'),
+                    prevBtn: document.getElementById('main-pdf-prev'),
+                    nextBtn: document.getElementById('main-pdf-next'),
+                    gotoInput: document.getElementById('main-pdf-goto'),
+                    gotoBtn: document.getElementById('main-pdf-goto-btn'),
+                    zoomOutBtn: document.getElementById('main-pdf-zoom-out'),
+                    zoomInBtn: document.getElementById('main-pdf-zoom-in'),
+                    zoomResetBtn: document.getElementById('main-pdf-zoom-reset'),
+                    zoomDisplay: document.getElementById('main-pdf-zoom-display')
+                };
+                state.elements.prevBtn.addEventListener('click', function() { navigateMainPdf('prev'); });
+                state.elements.nextBtn.addEventListener('click', function() { navigateMainPdf('next'); });
+                state.elements.gotoBtn.addEventListener('click', function() { navigateMainPdf('goto'); });
+                state.elements.gotoInput.addEventListener('keypress', function(e) { if (e.key === 'Enter') navigateMainPdf('goto'); });
+                state.elements.zoomInBtn.addEventListener('click', function() { zoomMainPdf('in'); });
+                state.elements.zoomOutBtn.addEventListener('click', function() { zoomMainPdf('out'); });
+                state.elements.zoomResetBtn.addEventListener('click', function() { zoomMainPdf('reset'); });
+                updatePdfControls();
+                if (!state.pdfDoc) showPdfUploadPrompt();
+            }
+
+            document.addEventListener('keydown', function(e) {
+                var state = window.__pdfState;
+                if (!state || !state.pdfDoc) return;
+                var tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+                if ((tag === 'input' || tag === 'textarea') && !e.ctrlKey && !e.metaKey && !e.altKey) return;
+                if (e.key === 'ArrowLeft' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); navigateMainPdf('prev'); }
+                else if (e.key === 'ArrowRight' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); navigateMainPdf('next'); }
+                else if (e.key === '+' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zoomMainPdf('in'); }
+                else if (e.key === '-' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zoomMainPdf('out'); }
+                else if (e.key === '0' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); zoomMainPdf('reset'); }
+            });
+
+            pdfFileInput.addEventListener('change', function() {
+                var file = pdfFileInput.files && pdfFileInput.files[0];
+                if (!file) return;
+                var reader = new FileReader();
+                reader.onload = async function() {
+                    var buf = reader.result;
+                    if (!buf || !(buf instanceof ArrayBuffer)) return;
+                    try {
+                        var pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');
+                        pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+                        var doc = await pdfjs.getDocument({ data: buf }).promise;
+                        var state = window.__pdfState;
+                        state.pdfDoc = doc;
+                        state.totalPages = doc.numPages;
+                        state.currentPage = 1;
+                        state.scale = 1.0;
+                        state.fitToCanvasScale = null;
+                        var container = document.getElementById('pdf-canvas-container');
+                        if (container) {
+                            container.innerHTML = '<canvas id="main-pdf-canvas"></canvas>';
+                            state.canvas = document.getElementById('main-pdf-canvas');
+                            state.context = state.canvas ? state.canvas.getContext('2d', { alpha: false }) : null;
+                        }
+                        if (state.canvas && state.context) renderMainPdfPage();
+                        else showPdfUploadPrompt();
+                    } catch (err) {
+                        alert('Failed to load PDF: ' + (err.message || String(err)));
+                    }
+                    pdfFileInput.value = '';
+                };
+                reader.readAsArrayBuffer(file);
+            });
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', initPdfViewerUI);
+            } else {
+                initPdfViewerUI();
+            }
+
+            // ---------- YAML app ----------
+            function setStatus(text, unsaved) {
+                statusEl.textContent = text;
+                statusEl.classList.toggle('unsaved', !!unsaved);
+                statusFilenameEl.textContent = loadedFilename ? loadedFilename : '';
+                statusFilenameEl.title = loadedFilename || '';
+            }
+
+            function setEditMode(on) {
+                editToggle.checked = !!on;
+                var editable = !!on;
+                document.getElementById('field-title').disabled = !editable;
+                document.getElementById('field-subtitle').disabled = !editable;
+                document.getElementById('field-version').disabled = !editable;
+                document.querySelectorAll('.unit-title-input').forEach(function(inp) { inp.disabled = !editable; });
+            }
+
+            function valueToPreviewText(v) {
+                if (v === null || v === undefined) return String(v);
+                if (typeof v === 'string') return v;
+                if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+                if (Array.isArray(v) || (typeof v === 'object')) {
+                    try { return yamlLib ? yamlLib.dump(v, { lineWidth: 80, noRefs: true, sortKeys: false }) : JSON.stringify(v, null, 2); } catch (e) { return JSON.stringify(v, null, 2); }
+                }
+                return String(v);
+            }
+
+            function renderReadOnlyTree(obj, container, pathPrefix) {
+                pathPrefix = pathPrefix || '';
+                if (!container) return;
+                if (obj === null || obj === undefined) {
+                    container.appendChild(document.createTextNode(String(obj)));
+                    return;
+                }
+                if (typeof obj !== 'object') {
+                    var valEl = document.createElement('div');
+                    valEl.className = 'yaml-scalar-value';
+                    valEl.textContent = String(obj);
+                    container.appendChild(valEl);
+                    return;
+                }
+                if (Array.isArray(obj)) {
+                    obj.forEach(function(item, i) {
+                        var itemWrap = document.createElement('div');
+                        itemWrap.className = 'array-item';
+                        var itemHeader = document.createElement('div');
+                        itemHeader.className = 'yaml-array-item-header';
+                        itemHeader.textContent = 'Array item #' + i;
+                        itemWrap.appendChild(itemHeader);
+                        var itemBody = document.createElement('div');
+                        itemBody.className = 'yaml-array-item-body';
+                        itemBody.style.marginLeft = '12px';
+                        if (item !== null && typeof item === 'object' && !Array.isArray(item)) {
+                            Object.keys(item).forEach(function(k) {
+                                var subPath = pathPrefix + '[' + i + '].' + k;
+                                var subSection = document.createElement('div');
+                                subSection.className = 'yaml-scalar-row';
+                                var label = document.createElement('div');
+                                label.className = 'yaml-scalar-label';
+                                label.textContent = k;
+                                subSection.appendChild(label);
+                                var val = item[k];
+                                if (val !== null && typeof val === 'object') {
+                                    var subContainer = document.createElement('div');
+                                    subContainer.style.marginLeft = '8px';
+                                    renderReadOnlyTree(val, subContainer, subPath);
+                                    subSection.appendChild(subContainer);
+                                } else {
+                                    var valueDiv = document.createElement('div');
+                                    valueDiv.className = 'yaml-scalar-value';
+                                    valueDiv.textContent = valueToPreviewText(val);
+                                    subSection.appendChild(valueDiv);
+                                    var prevLabel = document.createElement('span');
+                                    prevLabel.className = 'preview-label';
+                                    prevLabel.textContent = 'Preview';
+                                    subSection.appendChild(prevLabel);
+                                    var prevId = 'ro-preview-' + subPath.replace(/\./g, '-').replace(/\[|\]/g, '_');
+                                    var prevDiv = document.createElement('div');
+                                    prevDiv.id = prevId;
+                                    prevDiv.className = 'live-preview';
+                                    prevDiv.setAttribute('dir', 'rtl');
+                                    subSection.appendChild(prevDiv);
+                                    setTimeout(function() { updatePreviewForElement(valueToPreviewText(val), document.getElementById(prevId)); }, 0);
+                                }
+                                itemBody.appendChild(subSection);
+                            });
+                        } else {
+                            var scalarRow = document.createElement('div');
+                            scalarRow.className = 'yaml-scalar-row';
+                            var valueDiv = document.createElement('div');
+                            valueDiv.className = 'yaml-scalar-value';
+                            valueDiv.textContent = valueToPreviewText(item);
+                            scalarRow.appendChild(valueDiv);
+                            var prevId = 'ro-preview-' + pathPrefix.replace(/\./g, '-').replace(/\[|\]/g, '_') + '_' + i;
+                            var prevDiv = document.createElement('div');
+                            prevDiv.id = prevId;
+                            prevDiv.className = 'live-preview';
+                            prevDiv.setAttribute('dir', 'rtl');
+                            scalarRow.appendChild(document.createElement('span')).className = 'preview-label';
+                            scalarRow.lastChild.textContent = 'Preview';
+                            scalarRow.appendChild(prevDiv);
+                            itemBody.appendChild(scalarRow);
+                            setTimeout(function() { updatePreviewForElement(valueToPreviewText(item), document.getElementById(prevId)); }, 0);
+                        }
+                        itemWrap.appendChild(itemBody);
+                        container.appendChild(itemWrap);
+                    });
+                    return;
+                }
+                Object.keys(obj).forEach(function(k) {
+                    var v = obj[k];
+                    var subPath = pathPrefix ? pathPrefix + '.' + k : k;
+                    var section = document.createElement('div');
+                    section.className = 'yaml-tree-section';
+                    var header = document.createElement('div');
+                    header.className = pathPrefix ? 'yaml-subsection-header' : 'yaml-section-header';
+                    header.textContent = k;
+                    section.appendChild(header);
+                    var body = document.createElement('div');
+                    body.style.marginLeft = pathPrefix ? '12px' : '0';
+                    if (v !== null && typeof v === 'object') {
+                        renderReadOnlyTree(v, body, subPath);
+                    } else {
+                        var valueDiv = document.createElement('div');
+                        valueDiv.className = 'yaml-scalar-value';
+                        valueDiv.textContent = valueToPreviewText(v);
+                        body.appendChild(valueDiv);
+                        var prevLabel = document.createElement('span');
+                        prevLabel.className = 'preview-label';
+                        prevLabel.textContent = 'Preview';
+                        body.appendChild(prevLabel);
+                        var prevId = 'ro-preview-' + subPath.replace(/\./g, '-').replace(/\[|\]/g, '_');
+                        var prevDiv = document.createElement('div');
+                        prevDiv.id = prevId;
+                        prevDiv.className = 'live-preview';
+                        prevDiv.setAttribute('dir', 'rtl');
+                        body.appendChild(prevDiv);
+                        setTimeout(function() { updatePreviewForElement(valueToPreviewText(v), document.getElementById(prevId)); }, 0);
+                    }
+                    section.appendChild(body);
+                    container.appendChild(section);
+                });
+            }
+
+            function toggleOtherMetadata() {
+                var wrapper = document.getElementById('readonly-tree-wrapper');
+                var icon = document.getElementById('other-metadata-icon');
+                if (!wrapper || !icon) return;
+                var isCollapsed = wrapper.classList.contains('collapsed');
+                wrapper.classList.toggle('collapsed', !isCollapsed);
+                icon.className = isCollapsed ? 'fas fa-chevron-up' : 'fas fa-chevron-down';
+            }
+
+            function showRightTab(tabId) {
+                document.querySelectorAll('.right-tab').forEach(function(t) { t.classList.remove('active'); });
+                document.querySelectorAll('.right-tab-content').forEach(function(c) { c.classList.remove('active'); });
+                var tab = document.getElementById('tab-' + tabId);
+                var content = document.getElementById('right-tab-content-' + tabId);
+                if (tab) tab.classList.add('active');
+                if (content) content.classList.add('active');
+            }
+
+            function updateOutputPreview() {
+                var outputData = buildOutputData();
+                if (!outputData) return;
+                try {
+                    var yamlStr = yamlLib ? yamlLib.dump(outputData, { lineWidth: -1, noRefs: true, sortKeys: false }) : '';
+                    var ta = document.getElementById('output-yaml-preview');
+                    if (ta) ta.value = yamlStr;
+                } catch (e) {}
+                var treeContainer = document.getElementById('readonly-tree-container');
+                if (treeContainer) {
+                    treeContainer.innerHTML = '';
+                    renderReadOnlyTree(outputData, treeContainer, '');
+                }
+            }
+
+            function collectEdits() {
+                if (!data) return;
+                data.title = document.getElementById('field-title').value;
+                data.subtitle = document.getElementById('field-subtitle').value;
+                data.version = document.getElementById('field-version').value;
+                var units = data.units;
+                if (Array.isArray(units)) {
+                    document.querySelectorAll('.unit-title-input').forEach(function(inp, i) {
+                        if (i < units.length && units[i]) units[i].title = inp.value;
+                    });
+                }
+            }
+
+            function escapeHtml(s) {
+                var div = document.createElement('div');
+                div.textContent = s;
+                return div.innerHTML;
+            }
+
+            function populateForm() {
+                if (!data) return;
+                document.getElementById('field-title').value = data.title != null ? String(data.title) : '';
+                document.getElementById('field-subtitle').value = data.subtitle != null ? String(data.subtitle) : '';
+                document.getElementById('field-version').value = data.version != null ? String(data.version) : '';
+                var unitsList = document.getElementById('units-list');
+                unitsList.innerHTML = '';
+                var units = data.units;
+                if (Array.isArray(units)) {
+                    units.forEach(function(u, i) {
+                        var id = u && (u.id != null) ? String(u.id) : ('Unit ' + (i + 1));
+                        var title = u && (u.title != null) ? String(u.title) : '';
+                        var div = document.createElement('div');
+                        div.className = 'array-item';
+                        div.innerHTML =
+                            '<div class="array-item-header">' +
+                            '<span class="unit-id">Unit ' + (i + 1) + ' (id: ' + escapeHtml(id) + ')</span>' +
+                            '</div>' +
+                            '<div class="form-group">' +
+                            '<label>Unit Title</label>' +
+                            '<input type="text" class="unit-title-input" data-unit-index="' + i + '" value="' + escapeHtml(title) + '" placeholder="Unit title" dir="rtl">' +
+                            '<span class="preview-label">Preview</span>' +
+                            '<div id="preview-unit-' + i + '" class="live-preview" dir="rtl"></div>' +
+                            '</div>';
+                        unitsList.appendChild(div);
+                    });
+                }
+                setEditMode(true);
+                var readonlyGroup = document.getElementById('readonly-tree-group');
+                if (readonlyGroup) readonlyGroup.style.display = 'block';
+                var wrapper = document.getElementById('readonly-tree-wrapper');
+                var otherIcon = document.getElementById('other-metadata-icon');
+                if (wrapper) { wrapper.classList.add('collapsed'); wrapper.style.display = ''; }
+                if (otherIcon) otherIcon.className = 'fas fa-chevron-down';
+                var inputPreview = document.getElementById('input-yaml-preview');
+                if (inputPreview) inputPreview.value = originalYamlText;
+                updateOutputPreview();
+                refreshAllPreviews();
+                document.querySelectorAll('.unit-title-input').forEach(function(inp) {
+                    inp.removeEventListener('input', onUnitInput);
+                    inp.addEventListener('input', onUnitInput);
+                });
+            }
+
+            function onUnitInput() {
+                markDirty();
+                var inp = this;
+                var idx = inp.getAttribute('data-unit-index');
+                var prev = document.getElementById('preview-unit-' + idx);
+                if (prev) updatePreviewForElement(inp.value, prev);
+                updateOutputPreview();
+            }
+
+            function markDirty() {
+                dirty = true;
+                setStatus('Unsaved changes', true);
+                saveBtn.disabled = false;
+            }
+
+            function markClean() {
+                dirty = false;
+                setStatus(loadedFilename ? 'Loaded: ' + loadedFilename : 'No file loaded', false);
+                saveBtn.disabled = !data;
+            }
+
+            fileInput.addEventListener('change', function() {
+                var file = fileInput.files && fileInput.files[0];
+                if (!file) return;
+                var name = file.name || '';
+                var reader = new FileReader();
+                reader.onload = function() {
+                    var text = reader.result;
+                    if (typeof text !== 'string') text = '';
+                    originalYamlText = text;
+                    var parsed = null;
+                    try {
+                        parsed = yamlLib ? yamlLib.load(text) : null;
+                    } catch (e) {
+                        alert('Invalid YAML: ' + (e.message || String(e)));
+                        return;
+                    }
+                    if (parsed == null || typeof parsed !== 'object') parsed = {};
+                    originalData = deepFreeze(deepClone(parsed));
+                    data = deepClone(parsed);
+                    loadedFilename = name;
+                    fileHandle = null;
+                    formFieldsEl.style.display = 'block';
+                    mainFormEl.querySelector('p').style.display = 'none';
+                    populateForm();
+                    markClean();
+                };
+                reader.readAsText(file, 'UTF-8');
+                fileInput.value = '';
+            });
+
+            document.getElementById('field-title').addEventListener('input', function() { markDirty(); updatePreviewForElement(this.value, document.getElementById('preview-title')); updateOutputPreview(); });
+            document.getElementById('field-subtitle').addEventListener('input', function() { markDirty(); updatePreviewForElement(this.value, document.getElementById('preview-subtitle')); updateOutputPreview(); });
+            document.getElementById('field-version').addEventListener('input', function() { markDirty(); updatePreviewForElement(this.value, document.getElementById('preview-version')); updateOutputPreview(); });
+
+            function saveYaml() {
+                if (!originalData) return;
+                var outputData = buildOutputData();
+                if (nonEditableFieldsChanged(originalData, outputData)) {
+                    setStatus('Blocked: non-editable fields changed', true);
+                    saveBlockedNonEditable = true;
+                    return;
+                }
+                saveBlockedNonEditable = false;
+                var yamlStr;
+                try {
+                    yamlStr = yamlLib ? yamlLib.dump(outputData, { lineWidth: -1, noRefs: true, sortKeys: false }) : '';
+                } catch (e) {
+                    alert('Failed to serialize YAML: ' + (e.message || String(e)));
+                    return;
+                }
+                var defaultName = loadedFilename || 'output.yaml';
+                var blob = new Blob([yamlStr], { type: 'application/x-yaml' });
+                if ('showSaveFilePicker' in window) {
+                    window.showSaveFilePicker({
+                        suggestedName: defaultName,
+                        types: [{ description: 'YAML files', accept: { 'application/x-yaml': ['.yaml', '.yml'] } }]
+                    }).then(function(handle) {
+                        fileHandle = handle;
+                        return fileHandle.createWritable();
+                    }).then(function(writable) {
+                        return writable.write(blob).then(function() { return writable.close(); });
+                    }).then(function() {
+                        loadedFilename = fileHandle.name || defaultName;
+                        originalData = deepFreeze(deepClone(outputData));
+                        data = deepClone(outputData);
+                        markClean();
+                    }).catch(function(err) {
+                        if (err.name !== 'AbortError') alert('Save failed: ' + (err.message || String(err)));
+                    });
+                } else {
+                    var a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = defaultName;
+                    a.click();
+                    URL.revokeObjectURL(a.href);
+                    originalData = deepFreeze(deepClone(outputData));
+                    data = deepClone(outputData);
+                    markClean();
+                }
+            }
+
+            document.querySelectorAll('.right-tab').forEach(function(btn) {
+                btn.addEventListener('click', function() { showRightTab(btn.getAttribute('data-tab')); });
+            });
+
+            window.setEditMode = setEditMode;
+            window.toggleOtherMetadata = toggleOtherMetadata;
+            window.saveYaml = saveYaml;
+        })();
+    </script>
+</body>
+</html>
